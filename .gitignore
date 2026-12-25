@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Local environment / secrets — never commit service-account keys
+.env
+.env.*
+!.env.example
+*.pem
+*service-account*.json
+!service-account.example.json
+
+# Vercel / build artifacts
+.vercel/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
