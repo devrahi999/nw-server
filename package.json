@@ -4,7 +4,7 @@
   "private": true,
   "description": "Portable Firebase Cloud Messaging push relay for NearWave (Vercel + any Node.js host).",
   "engines": {
-    "node": "20.x"
+    "node": "26.x"
   },
   "scripts": {
     "start": "node bin/standalone.js",

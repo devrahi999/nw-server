@@ -1,5 +1,5 @@
-# Portable Node 20 image for the NearWave push server (Render / Railway / Fly.io / Coolify / VPS).
-FROM node:20-alpine
+# Portable Node 26 image for the NearWave push server (Render / Railway / Fly.io / Coolify / VPS).
+FROM node:26-alpine
 
 WORKDIR /app
 

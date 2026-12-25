@@ -9,7 +9,7 @@ The **same folder** deploys as-is to:
 
 - **Vercel** (serverless functions in `api/`), and
 - **any Node.js host** — Render, Railway, Fly.io, Coolify, a VPS or Docker
-  (`bin/standalone.js`, Node 20+).
+  (`bin/standalone.js`, Node 26).
 
 ## Endpoints
 
@@ -122,7 +122,7 @@ Your base URL is `https://<your-project>.vercel.app` (no trailing slash).
 
 ## 3. Deploy to any Node.js host (Render, Railway, Fly.io, Coolify, VPS, Docker)
 
-The folder runs directly with Node 20+:
+The folder runs directly with Node 26 (matching Vercel `engines.node: 26.x`):
 
 ```bash
 cd push-server
@@ -175,7 +175,7 @@ breaks.
 * The standalone server lives at `bin/standalone.js` — NOT `server.js` /
   `app.js` in the root — so Vercel CLI 69+ never auto-detects it as a raw
   server entrypoint. `package.json` has no `"main"` field, and `engines.node`
-  is pinned to `20.x`.
+  is pinned to `26.x` (matching Vercel's supported Node.js version).
 * The root `index.js` is a tiny stateless `(req, res)` **dispatcher** (never
   calls `listen()`). Vercel CLI 69+ requires a root entrypoint to build a
   Node project, so `index.js` simply forwards `/` + `/health` + `/api/health`
