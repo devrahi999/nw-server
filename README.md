@@ -165,15 +165,23 @@ breaks.
 
 * Every `.js` file is plain **CommonJS** (`require` / `module.exports`) with
   `'use strict'` and there is **no** `"type": "module"` in `package.json`.
-* `api/health.js` and `api/notify.js` each export a standard
-  `(req, res) => …` handler directly (no wrapper object, no `default` export).
+* `api/health.js`, `api/notify.js` and the root `index.js` each export a
+  standard `(req, res) => …` handler directly (no wrapper object, no
+  `default` export).
 * `vercel.json` uses only `functions`, `rewrites` and `headers` — no legacy
   `builds`, `routes`, `runtime` or `memory` settings (memory is not configurable
   on Active CPU billing), and it never routes traffic through
   `bin/standalone.js` (which is only for standalone Node/VPS/Docker hosts).
 * The standalone server lives at `bin/standalone.js` — NOT `server.js` /
-  `index.js` / `app.js` in the root — so Vercel CLI 69+ never auto-detects it
-  as the project entrypoint. `package.json` has no `"main"` field.
+  `app.js` in the root — so Vercel CLI 69+ never auto-detects it as a raw
+  server entrypoint. `package.json` has no `"main"` field, and `engines.node`
+  is pinned to `20.x`.
+* The root `index.js` is a tiny stateless `(req, res)` **dispatcher** (never
+  calls `listen()`). Vercel CLI 69+ requires a root entrypoint to build a
+  Node project, so `index.js` simply forwards `/` + `/health` + `/api/health`
+  to the health handler and `/notify` + `/api/notify` to the notify handler
+  — the exact same code paths as `api/health.js`, `api/notify.js` and
+  `bin/standalone.js`.
 * Rewrites make `/`, `/health` → `/api/health` and `/notify` → `/api/notify`,
   so opening the deployment root in a browser returns HTTP 200 JSON.
 * `firebase-admin` is required lazily inside `getAdmin()` — importing any

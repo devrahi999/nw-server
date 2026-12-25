@@ -333,18 +333,28 @@ test('firebaseAdmin reads raw JSON, base64 JSON and individual env vars safely',
   assert.equal(status.hasServiceAccountJson, true);
 });
 
-test('only api/health.js and api/notify.js are Vercel functions; no server.js/index.js/app.js in root', () => {
+test('Vercel layout: root index.js dispatcher, api/*.js functions, no server.js/app.js in root', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const root = path.resolve(__dirname, '..');
   const rootFiles = fs.readdirSync(root);
-  for (const banned of ['server.js', 'index.js', 'app.js', 'api/index.js']) {
+  // Vercel CLI 69+ requires a root entrypoint (index.js) and rejects the
+  // build if none exists — so index.js must be present, while server.js /
+  // app.js (the old standalone server living at root) must not be.
+  for (const banned of ['server.js', 'app.js', 'server.cjs', 'server.mjs', 'api/index.js']) {
     assert.equal(rootFiles.includes(banned), false, `${banned} must not exist in push-server root`);
   }
+  assert.equal(rootFiles.includes('index.js'), true, 'root index.js entrypoint is required by Vercel');
   const apiFiles = fs.readdirSync(path.join(root, 'api')).filter((f) => f.endsWith('.js')).sort();
   assert.deepEqual(apiFiles, ['health.js', 'notify.js']);
   assert.equal(rootFiles.includes('bin'), true);
   assert.equal(fs.existsSync(path.join(root, 'bin', 'standalone.js')), true);
+
+  // Root entrypoint exports a standard (req, res) handler (no listen()).
+  const entry = require(path.join(root, 'index.js'));
+  assert.equal(typeof entry, 'function');
+  assert.equal(entry.length, 2);
+  assert.equal(/\.listen\s*\(/.test(fs.readFileSync(path.join(root, 'index.js'), 'utf8')), false);
 
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.equal('main' in pkg, false);
