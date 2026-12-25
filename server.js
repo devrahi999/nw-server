@@ -39,11 +39,13 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
-    if (pathname === '/api/notify') {
+    // Same paths as the Vercel deployment (which rewrites /notify and /health
+    // to /api/notify and /api/health).
+    if (pathname === '/api/notify' || pathname === '/notify') {
       await handleNotify(req, res);
       return;
     }
-    if (pathname === '/api/health' || pathname === '/') {
+    if (pathname === '/api/health' || pathname === '/health' || pathname === '/') {
       await handleHealth(req, res);
       return;
     }
@@ -70,7 +72,7 @@ server.listen(PORT, HOST, () => {
   // eslint-disable-next-line no-console
   console.log(`[nearwave-push] listening on http://${HOST}:${PORT}`);
   // eslint-disable-next-line no-console
-  console.log('[nearwave-push] routes: POST /api/notify, GET /api/health');
+  console.log('[nearwave-push] routes: POST /api/notify (alias /notify), GET /api/health (alias /health)');
 });
 
 // Graceful shutdown for containers / PaaS.

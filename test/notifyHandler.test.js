@@ -274,7 +274,72 @@ test('health reports ok and configured', async () => {
   assert.equal(result.code, 200);
   assert.equal(result.json.ok, true);
   assert.equal(result.json.service, 'nearwave-push-server');
-  assert.equal(result.json.configured, false); // no env credentials in tests
+  assert.equal(result.json.firebaseConfigured, false); // no env credentials in tests
+  assert.equal(result.json.runtime, 'nodejs');
+});
+
+test('health handler never throws and stays 200 even when firebaseAdmin status fails', async () => {
+  const { handleHealth } = createHandlers({ getAdmin: () => { throw new Error('boom'); } });
+  const req = Readable.from([]);
+  req.method = 'GET';
+  req.headers = {};
+  const result = await new Promise((resolve) => {
+    const res = {
+      setHeader() {},
+      writeHead(code) {
+        res.code = code;
+      },
+      end(text) {
+        resolve({ code: res.code || 200, json: JSON.parse(text) });
+      },
+    };
+    handleHealth(req, res);
+  });
+  assert.equal(result.code, 200);
+  assert.equal(result.json.ok, true);
+});
+
+test('firebaseAdmin reads raw JSON, base64 JSON and individual env vars safely', () => {
+  const adminLib = require('../lib/firebaseAdmin');
+  const sa = {
+    project_id: 'demo-proj',
+    client_email: 'svc@demo-proj.iam.gserviceaccount.com',
+    private_key: '-----BEGIN PRIVATE KEY-----\nABC\n-----END PRIVATE KEY-----\n',
+  };
+  const raw = adminLib.readCredentials({ FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(sa) });
+  assert.equal(raw.projectId, 'demo-proj');
+  assert.equal(raw.privateKey, '-----BEGIN PRIVATE KEY-----\nABC\n-----END PRIVATE KEY-----');
+
+  const b64 = Buffer.from(JSON.stringify(sa)).toString('base64');
+  const fromB64 = adminLib.readCredentials({ FIREBASE_SERVICE_ACCOUNT_JSON: b64 });
+  assert.equal(fromB64.projectId, 'demo-proj');
+  assert.equal(fromB64.source, 'service_account_json');
+
+  const indiv = adminLib.readCredentials({
+    FIREBASE_PROJECT_ID: 'demo-proj',
+    FIREBASE_CLIENT_EMAIL: 'svc@demo-proj.iam.gserviceaccount.com',
+    FIREBASE_PRIVATE_KEY: '"-----BEGIN PRIVATE KEY-----\nABC\n-----END PRIVATE KEY-----"',
+  });
+  assert.equal(indiv.projectId, 'demo-proj');
+  assert.ok(indiv.privateKey.includes('\n'));
+  assert.equal(indiv.source, 'individual_env');
+
+  // Malformed / missing values never throw and report unconfigured.
+  assert.equal(adminLib.readCredentials({ FIREBASE_SERVICE_ACCOUNT_JSON: '{bad json' }), null);
+  assert.equal(adminLib.readCredentials({ FIREBASE_SERVICE_ACCOUNT_JSON: 'not-base64!!!' }), null);
+  assert.equal(adminLib.isConfigured({ FIREBASE_PROJECT_ID: 'only-one' }), false);
+  const status = adminLib.getConfigStatus({ FIREBASE_SERVICE_ACCOUNT_JSON: '{bad json' });
+  assert.equal(status.firebaseConfigured, false);
+  assert.equal(status.hasServiceAccountJson, true);
+});
+
+test('api/health.js and api/notify.js export (req, res) functions and load without firebase-admin', () => {
+  const health = require('../api/health');
+  const notify = require('../api/notify');
+  assert.equal(typeof health, 'function');
+  assert.equal(typeof notify, 'function');
+  assert.equal(health.length, 2);
+  assert.equal(notify.length, 2);
 });
 
 // ---------------------------------------------------------------------------

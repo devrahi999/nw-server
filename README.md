@@ -16,7 +16,9 @@ The **same folder** deploys as-is to:
 | Method | Path          | Purpose                                            |
 | ------ | ------------- | -------------------------------------------------- |
 | `POST` | `/api/notify` | Send a notification (requires Firebase ID token)   |
-| `GET`  | `/api/health` | Health check (`{ ok, configured, time }`)          |
+| `GET`  | `/api/health` | Health check (`{ ok, firebaseConfigured, ... }`)   |
+| `POST` | `/notify`     | Alias for `/api/notify` (via `vercel.json` rewrite) |
+| `GET`  | `/health`     | Alias for `/api/health` (via `vercel.json` rewrite) |
 
 ### `POST /api/notify`
 
@@ -104,9 +106,17 @@ memory/duration limits and CORS headers.
 Verify:
 
 ```bash
-curl https://<your-project>.vercel.app/api/health
-# → {"ok":true,"service":"nearwave-push-server","configured":true,"time":"..."}
+curl https://<your-project>.vercel.app/health
+# or: curl https://<your-project>.vercel.app/api/health
+# → {"ok":true,"service":"nearwave-push-server","status":"ok","firebaseConfigured":true,
+#    "credentialSource":"service_account_json","hasServiceAccountJson":true,
+#    "hasIndividualVars":false,"reason":null,"runtime":"nodejs","time":"..."}
 ```
+
+`/api/health` is a pure CommonJS, zero-dependency `(req, res)` function: it does
+not load `firebase-admin` and never initializes Firebase, so it always answers
+HTTP 200 JSON. If `firebaseConfigured` is `false`, check the `reason` field and
+`hasServiceAccountJson` / `hasIndividualVars` to see which env vars Vercel sees.
 
 Your base URL is `https://<your-project>.vercel.app` (no trailing slash).
 
@@ -150,6 +160,20 @@ flutter build apk --release --dart-define=PUSH_SERVER_URL=https://nearwave-push.
 
 If `pushServerBaseUrl` is empty, the app silently skips push triggers — nothing
 breaks.
+
+## How Vercel invokes the functions (why it is reliable)
+
+* Every `.js` file is plain **CommonJS** (`require` / `module.exports`) with
+  `'use strict'` and there is **no** `"type": "module"` in `package.json`.
+* `api/health.js` and `api/notify.js` each export a standard
+  `(req, res) => …` handler directly (no wrapper object, no `default` export).
+* `vercel.json` uses only `functions`, `rewrites` and `headers` — no legacy
+  `builds`, `routes` or `runtime` strings, and it never routes traffic
+  through `server.js` (which is only for standalone Node/VPS/Docker hosts).
+* `firebase-admin` is required lazily inside `getAdmin()` — importing any
+  module never throws, even when `node_modules` is missing or env vars are
+  absent. `/api/notify` answers clean JSON errors (401/400/500/502) instead of
+  crashing the serverless invocation.
 
 ## 5. Local testing
 
