@@ -3,14 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "description": "Portable Firebase Cloud Messaging push relay for NearWave (Vercel + any Node.js host).",
-  "main": "server.js",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js",
-    "check": "node --check server.js && node --check lib/firebaseAdmin.js && node --check lib/notifyHandler.js && node --check api/notify.js && node --check api/health.js",
+    "start": "node bin/standalone.js",
+    "dev": "node bin/standalone.js",
+    "check": "node --check bin/standalone.js && node --check lib/firebaseAdmin.js && node --check lib/notifyHandler.js && node --check api/notify.js && node --check api/health.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

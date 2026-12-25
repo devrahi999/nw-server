@@ -4,6 +4,10 @@
  * Standalone Node.js entrypoint (zero framework) for Render, Railway, Fly.io,
  * Coolify, a VPS or Docker.
  *
+ * Lives in `bin/` (not the repo root) so Vercel does not auto-detect it as a
+ * server entrypoint — on Vercel, `api/health.js` and `api/notify.js` are the
+ * only serverless functions.
+ *
  * Serves the exact same routes as the Vercel deployment:
  *   POST /api/notify
  *   GET  /api/health
@@ -17,7 +21,7 @@
 const http = require('http');
 const { URL } = require('url');
 
-const { handleNotify, handleHealth } = require('./lib/notifyHandler');
+const { handleNotify, handleHealth } = require('../lib/notifyHandler');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';

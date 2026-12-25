@@ -9,7 +9,7 @@ The **same folder** deploys as-is to:
 
 - **Vercel** (serverless functions in `api/`), and
 - **any Node.js host** — Render, Railway, Fly.io, Coolify, a VPS or Docker
-  (`server.js`, Node 20+).
+  (`bin/standalone.js`, Node 20+).
 
 ## Endpoints
 
@@ -128,7 +128,7 @@ The folder runs directly with Node 20+:
 cd push-server
 npm install
 export FIREBASE_SERVICE_ACCOUNT_JSON="$(cat /path/to/serviceAccount.json)"   # or the three vars
-npm start          # → node server.js, listens on PORT (default 3000)
+npm start          # → node bin/standalone.js, listens on PORT (default 3000)
 ```
 
 - **Render / Railway / Coolify**: create a new Web Service from this repo with
@@ -168,8 +168,14 @@ breaks.
 * `api/health.js` and `api/notify.js` each export a standard
   `(req, res) => …` handler directly (no wrapper object, no `default` export).
 * `vercel.json` uses only `functions`, `rewrites` and `headers` — no legacy
-  `builds`, `routes` or `runtime` strings, and it never routes traffic
-  through `server.js` (which is only for standalone Node/VPS/Docker hosts).
+  `builds`, `routes`, `runtime` or `memory` settings (memory is not configurable
+  on Active CPU billing), and it never routes traffic through
+  `bin/standalone.js` (which is only for standalone Node/VPS/Docker hosts).
+* The standalone server lives at `bin/standalone.js` — NOT `server.js` /
+  `index.js` / `app.js` in the root — so Vercel CLI 69+ never auto-detects it
+  as the project entrypoint. `package.json` has no `"main"` field.
+* Rewrites make `/`, `/health` → `/api/health` and `/notify` → `/api/notify`,
+  so opening the deployment root in a browser returns HTTP 200 JSON.
 * `firebase-admin` is required lazily inside `getAdmin()` — importing any
   module never throws, even when `node_modules` is missing or env vars are
   absent. `/api/notify` answers clean JSON errors (401/400/500/502) instead of
@@ -181,7 +187,7 @@ breaks.
 cd push-server
 npm run check      # node --check on every .js file
 npm test           # unit tests for the handler (no Firebase needed)
-node server.js     # with FIREBASE_* env vars set
+node bin/standalone.js     # with FIREBASE_* env vars set
 ```
 
 A real send needs a signed-in NearWave user's ID token and a registered device

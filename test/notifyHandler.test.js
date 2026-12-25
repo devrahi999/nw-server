@@ -333,6 +333,35 @@ test('firebaseAdmin reads raw JSON, base64 JSON and individual env vars safely',
   assert.equal(status.hasServiceAccountJson, true);
 });
 
+test('only api/health.js and api/notify.js are Vercel functions; no server.js/index.js/app.js in root', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  const rootFiles = fs.readdirSync(root);
+  for (const banned of ['server.js', 'index.js', 'app.js', 'api/index.js']) {
+    assert.equal(rootFiles.includes(banned), false, `${banned} must not exist in push-server root`);
+  }
+  const apiFiles = fs.readdirSync(path.join(root, 'api')).filter((f) => f.endsWith('.js')).sort();
+  assert.deepEqual(apiFiles, ['health.js', 'notify.js']);
+  assert.equal(rootFiles.includes('bin'), true);
+  assert.equal(fs.existsSync(path.join(root, 'bin', 'standalone.js')), true);
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.equal('main' in pkg, false);
+  assert.equal(pkg.scripts.start, 'node bin/standalone.js');
+
+  const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  for (const cfg of Object.values(vercel.functions || {})) {
+    assert.equal('memory' in cfg, false, 'memory must not be set in vercel.json functions');
+  }
+  const rewrites = vercel.rewrites || [];
+  assert.ok(rewrites.some((r) => r.source === '/' && r.destination === '/api/health'));
+  assert.ok(rewrites.some((r) => r.source === '/health' && r.destination === '/api/health'));
+  assert.ok(rewrites.some((r) => r.source === '/notify' && r.destination === '/api/notify'));
+  assert.equal('builds' in vercel, false);
+  assert.equal('routes' in vercel, false);
+});
+
 test('api/health.js and api/notify.js export (req, res) functions and load without firebase-admin', () => {
   const health = require('../api/health');
   const notify = require('../api/notify');
